@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111313">
+  <title>Brainrot Autopsy</title>
+  <style>
+    /* Theme & base reset */
+    :root {
+      color-scheme: dark;
+      --bg: #111313;
+      --panel: #191d1b;
+      --panel-raised: #202522;
+      --line: #333a35;
+      --text: #f0f3ed;
+      --muted: #9da69e;
+      --acid: #c9f36a;
+      --orange: #ff916a;
+      --radius: 16px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 82% 0%, #293126 0, transparent 34rem),
+        var(--bg);
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    [hidden] { display: none !important; }
+
+    /* Layout & header */
+    .shell {
+      width: min(940px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 48px 0 72px;
+    }
+
+    header { margin-bottom: 32px; }
+
+    .eyebrow {
+      color: var(--acid);
+      font: 700 11px/1.3 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 10px 0 8px;
+      font-size: clamp(36px, 7vw, 58px);
+      letter-spacing: -.055em;
+      line-height: 1;
+    }
+
+    .tagline { color: var(--muted); font-size: 16px; margin: 0; }
+
+    /* Workbench & source tabs */
+    .workbench {
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: color-mix(in srgb, var(--panel) 95%, transparent);
+      padding: clamp(18px, 4vw, 30px);
+      box-shadow: 0 22px 70px #0005;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 22px;
+    }
+
+    .tab {
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 0 14px 13px;
+      font-weight: 650;
+    }
+
+    .tab[aria-selected="true"] { border-color: var(--acid); color: var(--text); }
+
+    .tab:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    .drop-zone:focus-within {
+      outline: 2px solid var(--acid);
+      outline-offset: 3px;
+    }
+
+    /* Upload drop zone & URL inputs */
+    .drop-zone {
+      display: grid;
+      min-height: 206px;
+      place-content: center;
+      text-align: center;
+      padding: 24px;
+      border: 1px dashed #59645b;
+      border-radius: var(--radius);
+      background: #141816;
+      transition: border-color .2s, background .2s;
+    }
+
+    .drop-zone.dragging { border-color: var(--acid); background: #20291b; }
+    .specimen-icon { color: var(--acid); font-size: 30px; margin-bottom: 8px; }
+    .drop-title { margin: 0 0 6px; font-weight: 700; }
+    .drop-hint, .file-types { color: var(--muted); font-size: 13px; margin: 0; }
+    .file-types { margin-top: 12px; font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+    #file-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .browse {
+      display: inline-block;
+      margin: 0 4px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--acid);
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .url-panel { padding: 16px 0 23px; }
+    .field-label { display: block; margin-bottom: 9px; font-size: 13px; font-weight: 700; }
+
+    .url-input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #121513;
+      color: var(--text);
+      padding: 14px 15px;
+    }
+
+    .url-input::placeholder { color: #707971; }
+    .url-hint { margin: 9px 0 0; color: var(--muted); font-size: 12px; }
+
+    /* Submit actions, loading spinner & errors */
+    .actions { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
+
+    .submit {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 48px;
+      min-width: 168px;
+      padding: 0 19px;
+      border: 0;
+      border-radius: 11px;
+      background: var(--acid);
+      color: #171d11;
+      font-weight: 800;
+      transition: transform .15s, opacity .15s;
+    }
+
+    .submit:hover:not(:disabled) { transform: translateY(-1px); }
+    .submit:disabled { cursor: wait; opacity: .7; }
+    .loading-status { color: var(--muted); font-size: 13px; }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid #17200c55;
+      border-top-color: #17200c;
+      border-radius: 50%;
+      animation: spin .75s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error {
+      margin-top: 16px;
+      padding: 13px 15px;
+      border: 1px solid #743d34;
+      border-radius: 10px;
+      background: #321e1b;
+      color: #ffb19a;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+
+    /* Autopsy report & score meter */
+    .report { margin-top: 34px; }
+    .report-heading { display: flex; align-items: center; gap: 11px; margin-bottom: 16px; }
+    .report-heading h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+
+    .stamp {
+      border: 1px solid #52643b;
+      border-radius: 5px;
+      padding: 4px 7px;
+      color: var(--acid);
+      font: 700 9px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .11em;
+      transform: rotate(-3deg);
+    }
+
+    .report-tools { display: flex; justify-content: flex-end; margin: -4px 0 14px; }
+
+    .secondary-button {
+      padding: 9px 13px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--panel-raised);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .secondary-button:hover { border-color: #69766a; }
+
+    .score-panel {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 12px;
+      padding: 19px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel-raised);
+    }
+
+    .score-badge {
+      display: grid;
+      flex: 0 0 82px;
+      width: 82px;
+      height: 82px;
+      place-content: center;
+      border: 2px solid currentColor;
+      border-radius: 50%;
+      font-size: 20px;
+      font-weight: 850;
+      letter-spacing: -.05em;
+      text-align: center;
+    }
+
+    .score-badge small { display: block; font-size: 9px; font-weight: 700; letter-spacing: .12em; }
+    .score-details { flex: 1; min-width: 0; }
+    .score-details .card-label { margin-bottom: 8px; }
+    .score-meter { height: 9px; overflow: hidden; border-radius: 99px; background: #101210; }
+    .score-meter-fill { width: 0; height: 100%; border-radius: inherit; transition: width .45s ease; }
+
+    .score-low { color: #a7e58a; }
+    .score-low .score-meter-fill { background: #a7e58a; }
+    .score-mid { color: #ffd166; }
+    .score-mid .score-meter-fill { background: #ffd166; }
+    .score-high { color: #ff668e; }
+    .score-high .score-meter-fill { background: #ff668e; }
+
+    .score-verdict { margin: 10px 0 0; color: var(--text); font-size: 14px; font-weight: 650; line-height: 1.5; }
+
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+    .card {
+      min-width: 0;
+      padding: 17px 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+    }
+
+    .report-title {
+      grid-column: 1 / -1;
+      padding: 21px 23px;
+      border: 1px solid #46513a;
+      border-radius: var(--radius);
+      background: linear-gradient(120deg, #242c1e, #1a1e1b 65%);
+    }
+
+    .report-title .card-label { color: var(--acid); }
+    .report-title h3 { margin: 8px 0 0; font-size: 25px; letter-spacing: -.03em; }
+
+    .card-label {
+      margin: 0 0 10px;
+      color: var(--orange);
+      font: 700 10px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .card-content {
+      margin: 0;
+      color: #d3d9d2;
+      font-size: 14px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .card ul { margin: 0; padding-left: 19px; color: #d3d9d2; font-size: 14px; line-height: 1.65; }
+    .card li + li { margin-top: 6px; }
+
+    .shot-list { margin: 0; padding-inline-start: 28px; color: #d3d9d2; font-size: 14px; line-height: 1.55; }
+    .shot-list li + li { margin-top: 13px; }
+    .shot-list li::marker { color: var(--acid); font: 700 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+    /* Recent history */
+    .history { margin-top: 32px; }
+    .history-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .history-heading h2 { margin: 0; font-size: 17px; }
+    .history-list { display: grid; gap: 8px; }
+    .empty-note { color: var(--muted); font-size: 13px; }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel);
+      color: var(--text);
+      text-align: left;
+    }
+
+    .history-item:hover { border-color: #69766a; }
+    .history-title { overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .history-meta { flex: 0 0 auto; color: var(--muted); font-size: 11px; }
+
+    /* Mobile layout */
+    @media (max-width: 640px) {
+      .shell { padding-top: 32px; }
+      .cards { grid-template-columns: 1fr; }
+      .actions { align-items: flex-start; flex-direction: column; }
+      .submit { width: 100%; }
+      .report-title { grid-column: auto; }
+      .score-panel { align-items: flex-start; }
+      .score-badge { flex-basis: 68px; width: 68px; height: 68px; font-size: 17px; }
+      .history-item { align-items: flex-start; flex-direction: column; gap: 5px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="eyebrow">Short-form video forensics · case intake 001</div>
+      <h1>Brainrot Autopsy</h1>
+      <p class="tagline">Cracks open any Reel or Short and reads its soul.</p>
+    </header>
+
+    <section class="workbench" aria-label="Submit a video for analysis">
+      <div class="tabs" role="tablist" aria-label="Specimen source">
+        <button class="tab" id="upload-tab" role="tab" aria-selected="true" aria-controls="upload-panel">Upload Specimen</button>
+        <button class="tab" id="youtube-tab" role="tab" aria-selected="false" aria-controls="youtube-panel">YouTube Link</button>
+        <button class="tab" id="instagram-tab" role="tab" aria-selected="false" aria-controls="instagram-panel">Instagram Link</button>
+      </div>
+
+      <form id="analysis-form">
+        <section id="upload-panel" role="tabpanel" aria-labelledby="upload-tab">
+          <div class="drop-zone" id="drop-zone">
+            <div class="specimen-icon" aria-hidden="true">⌁</div>
+            <p class="drop-title">Drop your specimen here</p>
+            <p class="drop-hint">or <button class="browse" id="browse-button" type="button">browse files</button> to exhume it</p>
+            <p class="file-types">MP4 · MOV · AVI · WEBM · MPEG · MPG · WMV · FLV</p>
+            <input id="file-input" type="file" accept=".mp4,.mov,.avi,.webm,.mpeg,.mpg,.wmv,.flv">
+          </div>
+        </section>
+
+        <section id="youtube-panel" role="tabpanel" aria-labelledby="youtube-tab" hidden>
+          <div class="url-panel">
+            <label class="field-label" for="youtube-url">Public YouTube or Shorts URL</label>
+            <input class="url-input" id="youtube-url" name="url" type="url" placeholder="https://www.youtube.com/shorts/..." autocomplete="url">
+            <p class="url-hint">Must be a public https:// video or Shorts link. No private links, please.</p>
+          </div>
+        </section>
+
+        <section id="instagram-panel" role="tabpanel" aria-labelledby="instagram-tab" hidden>
+          <div class="url-panel">
+            <label class="field-label" for="instagram-url">Instagram Reel URL</label>
+            <input class="url-input" id="instagram-url" name="instagram-url" type="url" placeholder="https://www.instagram.com/reel/..." autocomplete="url">
+            <p class="url-hint">Public https:// Reels work best. Private links should be uploaded manually.</p>
+          </div>
+        </section>
+
+        <div class="actions">
+          <button class="submit" id="submit-button" type="submit">Dissect Reel</button>
+          <span class="loading-status" id="loading-status" role="status" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="status-message">Opening the skull...</span>
+          </span>
+        </div>
+        <div class="error" id="error-message" role="alert" hidden></div>
+      </form>
+    </section>
+
+    <section class="report" id="report" aria-labelledby="report-heading" hidden>
+      <div class="report-heading">
+        <h2 id="report-heading">Autopsy Report</h2>
+        <span class="stamp">SPECIMEN EXAMINED</span>
+      </div>
+      <div class="report-tools">
+        <button class="secondary-button" id="copy-report" type="button">Copy Report</button>
+      </div>
+      <div class="score-panel score-low" id="score-panel">
+        <div class="score-badge" id="score-badge"><span id="score-value">1</span><small>/ 10</small></div>
+        <div class="score-details">
+          <h3 class="card-label">Brainrot score</h3>
+          <div class="score-meter" id="score-meter" role="meter" aria-label="Brainrot score" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1">
+            <div class="score-meter-fill" id="score-meter-fill"></div>
+          </div>
+          <p class="score-verdict" id="score-verdict"></p>
+        </div>
+      </div>
+      <div class="cards" id="report-cards"></div>
+    </section>
+
+    <section class="history" aria-labelledby="history-heading">
+      <div class="history-heading">
+        <h2 id="history-heading">Recent Autopsies</h2>
+        <button class="secondary-button" id="clear-history" type="button">Clear History</button>
+      </div>
+      <div class="history-list" id="history-list"></div>
+    </section>
+  </main>
+
+  <script>
+    // -----------------------------------------------------------------------
+    // Config & state
+    // -----------------------------------------------------------------------
+    const HISTORY_KEY = "brainrot-autopsy-history";
+    const MAX_HISTORY_ITEMS = 10;
+    const ALLOWED_EXTENSIONS = [".mp4", ".mov", ".avi", ".webm", ".mpeg", ".mpg", ".wmv", ".flv"];
+    const SOURCE_LABELS = {
+      upload: "Uploaded video",
+      youtube: "YouTube link",
+      instagram: "Instagram link",
+    };
+
+    let activeTab = "upload";
+    let currentReport = null;
+    let currentSource = "";
+    let currentTimestamp = "";
+
+    // -----------------------------------------------------------------------
+    // DOM references
+    // -----------------------------------------------------------------------
+    const form = document.querySelector("#analysis-form");
+    const fileInput = document.querySelector("#file-input");
+    const dropZone = document.querySelector("#drop-zone");
+    const dropTitle = dropZone.querySelector(".drop-title");
+    const dropHint = dropZone.querySelector(".drop-hint");
+    const browseButton = document.querySelector("#browse-button");
+    const youtubeUrlInput = document.querySelector("#youtube-url");
+    const instagramUrlInput = document.querySelector("#instagram-url");
+    const submitButton = document.querySelector("#submit-button");
+    const loadingStatus = document.querySelector("#loading-status");
+    const statusMessage = document.querySelector("#status-message");
+    const errorMessage = document.querySelector("#error-message");
+    const reportSection = document.querySelector("#report");
+    const reportCards = document.querySelector("#report-cards");
+    const scorePanel = document.querySelector("#score-panel");
+    const scoreValue = document.querySelector("#score-value");
+    const scoreMeter = document.querySelector("#score-meter");
+    const scoreMeterFill = document.querySelector("#score-meter-fill");
+    const scoreVerdict = document.querySelector("#score-verdict");
+    const copyReportButton = document.querySelector("#copy-report");
+    const clearHistoryButton = document.querySelector("#clear-history");
+    const historyList = document.querySelector("#history-list");
+
+    const tabs = {
+      upload: {
+        button: document.querySelector("#upload-tab"),
+        panel: document.querySelector("#upload-panel"),
+      },
+      youtube: {
+        button: document.querySelector("#youtube-tab"),
+        panel: document.querySelector("#youtube-panel"),
+      },
+      instagram: {
+        button: document.querySelector("#instagram-tab"),
+        panel: document.querySelector("#instagram-panel"),
+      },
+    };
+
+    // -----------------------------------------------------------------------
+    // Small helpers (all text uses textContent to avoid HTML injection)
+    // -----------------------------------------------------------------------
+    function createEl(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function getFileExtension(filename) {
+      const dotIndex = filename.lastIndexOf(".");
+      return dotIndex === -1 ? "" : filename.slice(dotIndex).toLowerCase();
+    }
+
+    function isAllowedVideo(filename) {
+      return ALLOWED_EXTENSIONS.includes(getFileExtension(filename));
+    }
+
+    function clampScore(value) {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric)) return 1;
+      return Math.min(10, Math.max(1, Math.round(numeric)));
+    }
+
+    function formatSourceLabel(source) {
+      return SOURCE_LABELS[source] || "Saved report";
+    }
+
+    function formatTimestamp(timestamp) {
+      const date = new Date(timestamp);
+      return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString();
+    }
+
+    function showError(message) {
+      errorMessage.textContent = message;
+      errorMessage.hidden = false;
+    }
+
+    function clearError() {
+      errorMessage.hidden = true;
+      errorMessage.textContent = "";
+    }
+
+    function setLoading(isLoading, source = activeTab) {
+      submitButton.disabled = isLoading;
+      for (const { button } of Object.values(tabs)) {
+        button.disabled = isLoading;
+      }
+      loadingStatus.hidden = !isLoading;
+      statusMessage.textContent = source === "instagram"
+        ? "Extracting specimen from Instagram..."
+        : "Opening the skull...";
+    }
+
+    // -----------------------------------------------------------------------
+    // Tabs & file upload interactions
+    // -----------------------------------------------------------------------
+    function setActiveTab(name) {
+      activeTab = name;
+      for (const [tabName, { button, panel }] of Object.entries(tabs)) {
+        const isSelected = tabName === name;
+        button.setAttribute("aria-selected", String(isSelected));
+        panel.hidden = !isSelected;
+      }
+      clearError();
+    }
+
+    function showSelectedFile(file) {
+      dropTitle.textContent = file.name;
+      dropHint.textContent = "Specimen ready for examination";
+      clearError();
+    }
+
+    for (const [tabName, { button }] of Object.entries(tabs)) {
+      button.addEventListener("click", () => setActiveTab(tabName));
+    }
+
+    browseButton.addEventListener("click", () => fileInput.click());
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      if (!isAllowedVideo(file.name)) {
+        showError("Unsupported video format. Choose one of the listed specimen types.");
+        fileInput.value = "";
+        return;
+      }
+      showSelectedFile(file);
+    });
+
+    for (const eventName of ["dragenter", "dragover"]) {
+      dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropZone.classList.add("dragging");
+      });
+    }
+
+    for (const eventName of ["dragleave", "drop"]) {
+      dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropZone.classList.remove("dragging");
+      });
+    }
+
+    dropZone.addEventListener("drop", (event) => {
+      const file = event.dataTransfer.files[0];
+      if (!file) return;
+      if (!isAllowedVideo(file.name)) {
+        showError("Unsupported video format. Choose one of the listed specimen types.");
+        return;
+      }
+      fileInput.files = event.dataTransfer.files;
+      showSelectedFile(file);
+    });
+
+    // -----------------------------------------------------------------------
+    // Local history (browser localStorage)
+    // -----------------------------------------------------------------------
+    function readHistory() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        if (!Array.isArray(saved)) return [];
+        return saved
+          .filter((entry) => entry && entry.report && typeof entry.title === "string")
+          .slice(0, MAX_HISTORY_ITEMS);
+      } catch (error) {
+        console.warn("Could not read recent autopsies from localStorage.", error);
+        return [];
+      }
+    }
+
+    function saveToHistory(report, source, timestamp) {
+      const entries = readHistory();
+      entries.unshift({ title: report.title, source, timestamp, report });
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(0, MAX_HISTORY_ITEMS)));
+      } catch (error) {
+        console.warn("Could not save autopsy to localStorage.", error);
+      }
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const entries = readHistory();
+      historyList.replaceChildren();
+
+      if (entries.length === 0) {
+        historyList.append(
+          createEl("p", "empty-note", "No specimens logged yet. Your next dissection will show up here.")
+        );
+        return;
+      }
+
+      for (const entry of entries) {
+        const itemButton = createEl("button", "history-item");
+        itemButton.type = "button";
+        itemButton.append(
+          createEl("span", "history-title", entry.title),
+          createEl("span", "history-meta", `${formatSourceLabel(entry.source)} · ${formatTimestamp(entry.timestamp)}`)
+        );
+        itemButton.addEventListener("click", () => {
+          renderReport(entry.report, entry.source, entry.timestamp, false);
+        });
+        historyList.append(itemButton);
+      }
+    }
+
+    clearHistoryButton.addEventListener("click", () => {
+      try {
+        localStorage.removeItem(HISTORY_KEY);
+        renderHistory();
+      } catch {
+        showError("Could not clear recent autopsies from this browser.");
+      }
+    });
+
+    // -----------------------------------------------------------------------
+    // Report cards & Markdown export
+    // -----------------------------------------------------------------------
+    function createTitleCard(title) {
+      const card = createEl("article", "card report-title");
+      card.append(
+        createEl("h3", "card-label", "Specimen title"),
+        createEl("h3", "", title ?? "")
+      );
+      return card;
+    }
+
+    function createTextCard(label, value) {
+      const card = createEl("article", "card");
+      card.append(
+        createEl("h3", "card-label", label),
+        createEl("p", "card-content", value ?? "")
+      );
+      return card;
+    }
+
+    function createListCard(label, items) {
+      const card = createEl("article", "card");
+      const list = createEl("ul");
+      for (const item of Array.isArray(items) ? items : []) {
+        list.append(createEl("li", "", item));
+      }
+      card.append(createEl("h3", "card-label", label), list);
+      return card;
+    }
+
+    function createShotBreakdownCard(steps) {
+      const card = createEl("article", "card");
+      const list = createEl("ol", "shot-list");
+      for (const step of Array.isArray(steps) ? steps : []) {
+        const line = `[${step.timestamp}] Visual: ${step.visual_shot} · Spoken/text: ${step.spoken_or_text} · Edit: ${step.editing_cue}`;
+        list.append(createEl("li", "", line));
+      }
+      card.append(createEl("h3", "card-label", "Shot Breakdown"), list);
+      return card;
+    }
+
+    function renderScore(rawScore, verdict) {
+      const score = clampScore(rawScore);
+      const toneClass = score <= 3 ? "score-low" : score <= 6 ? "score-mid" : "score-high";
+
+      scorePanel.classList.remove("score-low", "score-mid", "score-high");
+      scorePanel.classList.add(toneClass);
+      scoreValue.textContent = String(score);
+      scoreMeter.setAttribute("aria-valuenow", String(score));
+      scoreMeterFill.style.width = `${score * 10}%`;
+      scoreVerdict.textContent = verdict ?? "";
+    }
+
+    function renderReport(data, source, timestamp = new Date().toISOString(), shouldSave = true) {
+      currentReport = data;
+      currentSource = source;
+      currentTimestamp = timestamp;
+
+      renderScore(data.brainrot_score, data.brainrot_verdict);
+
+      // Reorder, add, or remove report cards here.
+      reportCards.replaceChildren(
+        createTitleCard(data.title),
+        createTextCard("Core idea", data.core_idea),
+        createTextCard("The hook", data.hook),
+        createTextCard("Format & style", data.format_style),
+        createListCard("Key takeaways", data.key_takeaways),
+        createTextCard("Visual & audio notes", data.visual_and_audio_notes),
+        createTextCard("Target audience", data.target_audience),
+        createTextCard("Why It Works", data.why_it_works),
+        createTextCard("Remix Idea", data.remix_idea),
+        createListCard("Recreate Steps", data.recreate_steps),
+        createShotBreakdownCard(data.shot_breakdown),
+        createTextCard("Script Template · 30–45 sec", data.script_template),
+        createTextCard("Audio & Caption Style", data.audio_and_caption_style)
+      );
+
+      reportSection.hidden = false;
+      if (shouldSave) saveToHistory(data, source, timestamp);
+      reportSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function buildMarkdownReport(data, source, timestamp) {
+      const takeaways = (data.key_takeaways || []).map((item) => `- ${item}`).join("\n");
+      const recreateSteps = (data.recreate_steps || [])
+        .map((item, i) => `${i + 1}. ${item}`)
+        .join("\n");
+      const shots = (data.shot_breakdown || [])
+        .map((s, i) => `${i + 1}. [${s.timestamp}] Visual: ${s.visual_shot} · Spoken/text: ${s.spoken_or_text} · Edit: ${s.editing_cue}`)
+        .join("\n");
+
+      return [
+        `# ${data.title}`,
+        `Source: ${formatSourceLabel(source)} · ${formatTimestamp(timestamp)}`,
+        "",
+        `## Brainrot Score: ${clampScore(data.brainrot_score)} / 10`,
+        data.brainrot_verdict,
+        "",
+        `## Core Idea\n${data.core_idea}`,
+        `## Hook\n${data.hook}`,
+        `## Format & Style\n${data.format_style}`,
+        `## Key Takeaways\n${takeaways}`,
+        `## Visual & Audio Notes\n${data.visual_and_audio_notes}`,
+        `## Target Audience\n${data.target_audience}`,
+        `## Why It Works\n${data.why_it_works}`,
+        `## Remix Idea\n${data.remix_idea}`,
+        `## Recreate Steps\n${recreateSteps}`,
+        `## Shot Breakdown\n${shots}`,
+        `## Script Template\n${data.script_template}`,
+        `## Audio & Caption Style\n${data.audio_and_caption_style}`,
+      ].join("\n");
+    }
+
+    copyReportButton.addEventListener("click", async () => {
+      if (!currentReport) return;
+      try {
+        await navigator.clipboard.writeText(
+          buildMarkdownReport(currentReport, currentSource, currentTimestamp)
+        );
+        copyReportButton.textContent = "Copied!";
+        window.setTimeout(() => {
+          copyReportButton.textContent = "Copy Report";
+        }, 1600);
+      } catch {
+        showError("Could not copy the report. Check clipboard permissions and try again.");
+      }
+    });
+
+    // -----------------------------------------------------------------------
+    // API request handling
+    // -----------------------------------------------------------------------
+    function buildAnalysisRequest(source) {
+      if (source === "upload") {
+        const file = fileInput.files[0];
+        if (!file) {
+          throw new Error("Choose a video specimen before dissection.");
+        }
+        if (!isAllowedVideo(file.name)) {
+          throw new Error("Unsupported video format. Choose one of the listed specimen types.");
+        }
+        const formData = new FormData();
+        formData.append("file", file);
+        return {
+          endpoint: "/analyze-upload",
+          options: { method: "POST", body: formData },
+        };
+      }
+
+      if (source === "youtube" || source === "instagram") {
+        const input = source === "youtube" ? youtubeUrlInput : instagramUrlInput;
+        const url = input.value.trim();
+        if (!url) {
+          const label = source === "youtube" ? "YouTube or Shorts" : "Instagram Reel";
+          throw new Error(`Paste a public https:// ${label} URL before dissection.`);
+        }
+        return {
+          endpoint: source === "youtube" ? "/analyze-youtube" : "/analyze-instagram-url",
+          options: {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url }),
+          },
+        };
+      }
+
+      throw new Error("Choose a specimen source before dissection.");
+    }
+
+    function extractErrorMessage(response, parsedJson) {
+      if (typeof parsedJson?.detail === "string") {
+        return parsedJson.detail;
+      }
+      if (Array.isArray(parsedJson?.detail) && parsedJson.detail[0]?.msg) {
+        return parsedJson.detail[0].msg;
+      }
+      return `Request failed (HTTP ${response.status}). Please try again.`;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearError();
+      reportSection.hidden = true;
+
+      const source = activeTab;
+      let requestConfig;
+      try {
+        requestConfig = buildAnalysisRequest(source);
+      } catch (validationError) {
+        showError(validationError.message);
+        return;
+      }
+
+      setLoading(true, source);
+      try {
+        const response = await fetch(requestConfig.endpoint, requestConfig.options);
+        const text = await response.text();
+        let data = null;
+
+        try {
+          data = text ? JSON.parse(text) : null;
+        } catch {
+          data = null;
+        }
+
+        if (!response.ok) {
+          showError(extractErrorMessage(response, data));
+          return;
+        }
+
+        if (!data) {
+          showError("Received an empty response from the server. Please try again.");
+          return;
+        }
+
+        renderReport(data, source);
+      } catch (error) {
+        showError(error.message || "The specimen could not be analyzed. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // Boot
+    renderHistory();
+  </script>
+</body>
+</html>
